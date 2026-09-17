@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Word Converter</title>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --bg: #F3F4F6;
+            --surface: #FFFFFF;
+            --text: #1F2937;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background: var(--surface);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+        h1 {
+            font-size: 1.5rem;
+            margin-top: 0;
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+        input[type="text"], input[type="file"] {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #D1D5DB;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+        button {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1rem;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #4338CA;
+        }
+        button:disabled {
+            background-color: #9CA3AF;
+            cursor: not-allowed;
+        }
+        #message {
+            margin-top: 1rem;
+            text-align: center;
+            font-size: 0.9rem;
+            min-height: 1.2rem;
+        }
+        .error { color: #DC2626; }
+        .success { color: #059669; }
+        .info { color: #4F46E5; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PDF to Word</h1>
+        <form id="convertForm">
+            <div class="form-group">
+                <label for="apiKey">ConvertAPI Secret Key</label>
+                <input type="text" id="apiKey" name="apiKey" placeholder="Nhập Secret Key tại đây" required>
+            </div>
+            <div class="form-group">
+                <label for="pdfFile">Chọn File PDF</label>
+                <input type="file" id="pdfFile" name="pdfFile" accept=".pdf" required>
+            </div>
+            <button type="submit" id="submitBtn">Chuyển đổi sang Word</button>
+        </form>
+        <div id="message"></div>
+    </div>
+
+    <script>
+        // Load API key from local storage if available
+        const savedKey = localStorage.getItem('convertApiKey');
+        if (savedKey) {
+            document.getElementById('apiKey').value = savedKey;
+        }
+
+        document.getElementById('convertForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const apiKey = document.getElementById('apiKey').value;
+            const fileInput = document.getElementById('pdfFile');
+            const submitBtn = document.getElementById('submitBtn');
+            const messageDiv = document.getElementById('message');
+
+            if (fileInput.files.length === 0) {
+                messageDiv.textContent = 'Vui lòng chọn file PDF.';
+                messageDiv.className = 'error';
+                return;
+            }
+
+            // Save key for next time
+            localStorage.setItem('convertApiKey', apiKey);
+
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('pdfFile', file);
+            formData.append('apiKey', apiKey);
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Đang xử lý...';
+            messageDiv.textContent = 'Vui lòng chờ, quá trình này có thể mất vài phút...';
+            messageDiv.className = 'info';
+
+            try {
+                const response = await fetch('/convert', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.error || 'Đã xảy ra lỗi.');
+                }
+
+                // Handle file download
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                // Use original filename with .docx extension
+                let originalName = file.name;
+                originalName = originalName.replace(/\.[^/.]+$/, "");
+                a.download = originalName + '.docx';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+
+                messageDiv.textContent = 'Chuyển đổi thành công! Đang tải file xuống...';
+                messageDiv.className = 'success';
+            } catch (error) {
+                messageDiv.textContent = error.message;
+                messageDiv.className = 'error';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Chuyển đổi sang Word';
+                // fileInput.value = ''; // Uncomment to clear file input after processing
+            }
+        });
+    </script>
+</body>
+</html>
